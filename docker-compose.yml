@@ -1,0 +1,68 @@
+version: '3.8'
+
+services:
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - VITE_API_URL=http://localhost:8001
+      - VITE_ML_API_URL=http://localhost:8000
+    depends_on:
+      - api
+      - ml-api
+    volumes:
+      - ./frontend/src:/app/src
+    command: npm run dev
+
+  api:
+    build:
+      context: ./backend-nodejs
+      dockerfile: Dockerfile
+    ports:
+      - "8001:8001"
+    environment:
+      - NODE_ENV=development
+      - PORT=8001
+      - PYTHON_API_URL=http://ml-api:8000
+    depends_on:
+      - ml-api
+    volumes:
+      - ./backend-nodejs/src:/app/src
+    command: npm run dev
+
+  ml-api:
+    build:
+      context: ./backend-python
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - FIREBASE_PROJECT_ID=${FIREBASE_PROJECT_ID}
+      - FIREBASE_PRIVATE_KEY=${FIREBASE_PRIVATE_KEY}
+      - FIREBASE_CLIENT_EMAIL=${FIREBASE_CLIENT_EMAIL}
+      - MONGODB_URL=${MONGODB_URL:-mongodb://mongo:27017}
+    depends_on:
+      - mongo
+    volumes:
+      - ./backend-python/app:/app/app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+  mongo:
+    image: mongo:7.0
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=admin
+      - MONGO_INITDB_ROOT_PASSWORD=password
+
+volumes:
+  mongo_data:
+
+networks:
+  default:
+    name: sewing-network
